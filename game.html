@@ -1,0 +1,285 @@
+﻿<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>方塊閃避遊戲</title>
+<style>
+body{
+    margin:0;
+    background:black;
+    overflow:hidden;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    height:100vh;
+}
+
+
+#gameWrapper{
+    position:relative;
+}
+
+
+canvas{
+    background:#111;
+    display:block;
+}
+
+
+#mobileControls{
+    position:absolute;
+    bottom:10px;
+    left:50%;
+    transform:translateX(-50%);
+    display:none;
+}
+
+
+.controlBtn{
+    width:60px;
+    height:60px;
+    font-size:25px;
+    margin:5px;
+}
+</style>
+</head>
+<body>
+
+
+<div id="gameWrapper">
+    <canvas id="gameCanvas"></canvas>
+
+
+    <div id="mobileControls">
+        <button class="controlBtn" id="leftBtn">◀</button>
+        <button class="controlBtn" id="rightBtn">▶</button>
+    </div>
+</div>
+
+
+<script>
+const BASE_WIDTH = 400;
+const BASE_HEIGHT = 600;
+
+
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+const wrapper = document.getElementById("gameWrapper");
+const mobileControls = document.getElementById("mobileControls");
+
+
+let scale = 1;
+
+
+function resizeGame(){
+    let scaleX = window.innerWidth / BASE_WIDTH;
+    let scaleY = window.innerHeight / BASE_HEIGHT;
+    scale = Math.min(scaleX, scaleY);
+
+
+    canvas.width = BASE_WIDTH * scale;
+    canvas.height = BASE_HEIGHT * scale;
+
+
+    wrapper.style.width = canvas.width + "px";
+    wrapper.style.height = canvas.height + "px";
+}
+
+
+window.addEventListener("resize", resizeGame);
+resizeGame();
+
+
+const isMobile = /Mobi|Android|iPhone|iPad/.test(navigator.userAgent);
+if(isMobile){
+    mobileControls.style.display = "block";
+}
+
+
+let player = {
+    width:40,
+    height:40,
+    x:BASE_WIDTH/2 - 20,
+    y:BASE_HEIGHT - 60,
+    speed:18
+};
+
+
+let enemies = [];
+let score = 0;
+
+
+let gameRunning = false;
+let gameOver = false;
+
+
+let moveLeft = false;
+let moveRight = false;
+
+
+function resetGame(){
+    enemies = [];
+    score = 0;
+    player.x = BASE_WIDTH/2 - 20;
+    gameOver = false;
+    gameRunning = true;
+}
+
+
+function createEnemy(){
+    let size = 30;
+
+
+    enemies.push({
+        x: Math.random() * (BASE_WIDTH - size),
+        y: 0,
+        width: size,
+        height: size,
+        speed: 2 + Math.random() * 3 + score * 0.05,
+        passed:false
+    });
+}
+
+
+function update(){
+    if(!gameRunning || gameOver) return;
+
+
+    if(moveLeft) player.x -= player.speed;
+    if(moveRight) player.x += player.speed;
+
+
+    if(player.x < 0) player.x = 0;
+    if(player.x + player.width > BASE_WIDTH)
+        player.x = BASE_WIDTH - player.width;
+
+
+    for(let enemy of enemies){
+        enemy.y += enemy.speed;
+
+
+        if(enemy.y > BASE_HEIGHT && !enemy.passed){
+            score++;
+            enemy.passed = true;
+        }
+
+
+        if(
+            player.x < enemy.x + enemy.width &&
+            player.x + player.width > enemy.x &&
+            player.y < enemy.y + enemy.height &&
+            player.y + player.height > enemy.y
+        ){
+            gameOver = true;
+            gameRunning = false;
+        }
+    }
+
+
+    enemies = enemies.filter(e => e.y < BASE_HEIGHT + 50);
+
+
+    if(Math.random() < 0.03){
+        createEnemy();
+    }
+}
+
+
+function draw(){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+
+
+    ctx.save();
+    ctx.scale(scale, scale);
+
+
+    ctx.fillStyle="lime";
+    ctx.fillRect(player.x,player.y,player.width,player.height);
+
+
+    ctx.fillStyle="red";
+    for(let enemy of enemies){
+        ctx.fillRect(enemy.x,enemy.y,enemy.width,enemy.height);
+    }
+
+
+    ctx.fillStyle="white";
+    ctx.font="20px Arial";
+    ctx.fillText("分數: "+score,10,30);
+
+
+    if(!gameRunning && !gameOver){
+        ctx.font="30px Arial";
+        ctx.fillText("點擊畫面開始", BASE_WIDTH/2 - 90, BASE_HEIGHT/2);
+    }
+
+
+    if(gameOver){
+        ctx.font="30px Arial";
+        ctx.fillText("遊戲結束", BASE_WIDTH/2 - 70, BASE_HEIGHT/2 - 20);
+        ctx.font="20px Arial";
+        ctx.fillText("分數: "+score, BASE_WIDTH/2 - 40, BASE_HEIGHT/2 + 10);
+        ctx.fillText("點擊畫面重新開始", BASE_WIDTH/2 - 100, BASE_HEIGHT/2 + 40);
+    }
+
+
+    ctx.restore();
+}
+
+
+function gameLoop(){
+    update();
+    draw();
+    requestAnimationFrame(gameLoop);
+}
+gameLoop();
+
+
+// ⭐ 點畫面開始或重新開始
+canvas.addEventListener("click", ()=>{
+    if(!gameRunning && !gameOver){
+        gameRunning = true;
+    }
+    else if(gameOver){
+        resetGame();
+    }
+});
+
+
+// 鍵盤控制
+document.addEventListener("keydown", function(e){
+    if(e.key === "ArrowLeft") moveLeft = true;
+    if(e.key === "ArrowRight") moveRight = true;
+
+
+    // P 鍵暫停
+    if(e.key === "p" || e.key === "P"){
+        if(!gameOver){
+            gameRunning = !gameRunning;
+        }
+    }
+});
+
+
+document.addEventListener("keyup", function(e){
+    if(e.key === "ArrowLeft") moveLeft = false;
+    if(e.key === "ArrowRight") moveRight = false;
+});
+
+
+// 手機按住
+const leftBtn = document.getElementById("leftBtn");
+const rightBtn = document.getElementById("rightBtn");
+
+
+leftBtn.addEventListener("touchstart", ()=> moveLeft = true);
+leftBtn.addEventListener("touchend", ()=> moveLeft = false);
+
+
+rightBtn.addEventListener("touchstart", ()=> moveRight = true);
+rightBtn.addEventListener("touchend", ()=> moveRight = false);
+</script>
+
+
+</body>
+</html>
